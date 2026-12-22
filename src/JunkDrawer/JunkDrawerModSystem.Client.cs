@@ -1,3 +1,4 @@
+using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.Client.NoObf;
@@ -7,10 +8,13 @@ namespace JunkDrawer;
 
 public partial class JunkDrawerModSystem
 {
+    private ImageSurface? _trashIconSurface;
+
     public override void StartClientSide(ICoreClientAPI api)
     {
         ClientApi = api;
         api.Event.LeaveWorld += OnClientLeaveWorld;
+        RegisterTrashIcon(api);
     }
 
     private void OnClientLeaveWorld()
@@ -25,6 +29,54 @@ public partial class JunkDrawerModSystem
         if (ClientApi != null)
         {
             try { ClientApi.Event.LeaveWorld -= OnClientLeaveWorld; } catch { }
+            try { ClientApi.Gui.Icons.CustomIcons.Remove(ItemSlotTrash.IconCode); } catch { }
+        }
+        _trashIconSurface?.Dispose();
+        _trashIconSurface = null;
+    }
+
+    /// <summary>
+    /// Loads the rasterized trash can icon and registers it as a custom slot background icon.
+    /// The inventory slot grid draws <see cref="ItemSlot.BackgroundIcon"/> through the icon
+    /// handler into the slot background texture (centered and tinted by the slot grid).
+    /// </summary>
+    private void RegisterTrashIcon(ICoreClientAPI api)
+    {
+        try
+        {
+            _trashIconSurface = GuiElement.getImageSurfaceFromAsset(api, new AssetLocation(ModId, "textures/gui/trashcan.png"));
+            api.Gui.Icons.CustomIcons[ItemSlotTrash.IconCode] = DrawTrashIcon;
+        }
+        catch (Exception e)
+        {
+            _trashIconSurface?.Dispose();
+            _trashIconSurface = null;
+            api.Logger.Warning("[JunkDrawer] Could not load the trash slot icon: {0}", e.Message);
+        }
+    }
+
+    private void DrawTrashIcon(Context cr, int x, int y, float width, float height, double[] rgba)
+    {
+        ImageSurface? icon = _trashIconSurface;
+        if (icon == null || width <= 0 || height <= 0) return;
+
+        using var pattern = new SurfacePattern(icon);
+        pattern.Filter = Filter.Best;
+
+        cr.Save();
+        try
+        {
+            cr.Translate(x, y);
+            cr.Scale(width / icon.Width, height / icon.Height);
+            // Draw the icon as a silhouette in the color the slot grid asks for. For slot
+            // background icons that is a dark, translucent tint (black at 20% alpha), which
+            // keeps the trash can subtle and readable behind items.
+            cr.SetSourceRGBA(rgba ?? new[] { 0.0, 0.0, 0.0, 0.2 });
+            cr.Mask(pattern);
+        }
+        finally
+        {
+            cr.Restore();
         }
     }
 

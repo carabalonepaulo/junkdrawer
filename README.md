@@ -18,8 +18,8 @@ and server.
 ## How it works
 
 - The trash slots are part of the normal inventory grid, always placed after every other slot
-  (including slots added by equipped bags such as backpacks and mining bags). They are tinted red so
-  they stand out from normal and bag slots.
+  (including slots added by equipped bags such as backpacks and mining bags). They are tinted red and
+  show a centered trash can icon in the background so they stand out from normal and bag slots.
 - **Putting an item in an empty trash slot** stores it; nothing is deleted.
 - **Putting a different item into an occupied trash slot** destroys the item that was there and
   stores the new one. This is the only way a trash item is deleted.

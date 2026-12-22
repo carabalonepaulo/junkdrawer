@@ -19,6 +19,9 @@ public sealed class ItemSlotTrash : ItemSlotSurvival
     /// <summary>Slot background color (red tint that sets trash slots apart from normal and bag slots).</summary>
     public const string BackgroundColor = "#b0473f";
 
+    /// <summary>Code of the custom background icon registered on the client (trash can PNG).</summary>
+    public const string IconCode = "junkdrawer-trash";
+
     /// <summary>Lowest-priority suitability for auto placement; normal empty slots are always &gt;= 1.</summary>
     public const float AutoFillSuitability = 0.01f;
 
@@ -28,6 +31,7 @@ public sealed class ItemSlotTrash : ItemSlotSurvival
     {
         TrashIndex = trashIndex;
         HexBackgroundColor = BackgroundColor;
+        BackgroundIcon = IconCode;
     }
 
     // Note: CanTakeFrom is intentionally NOT restricted to empty slots. The vanilla merge code
