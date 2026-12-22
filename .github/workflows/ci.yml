@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, nightly]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -14,6 +14,7 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   STABLE_VS_VERSION: 1.22.8
+  PRE_VS_VERSION: 1.23.0-pre.4
 
 jobs:
   build:
@@ -31,11 +32,26 @@ jobs:
         id: vs
         shell: pwsh
         run: |
-          # Junk Drawer currently targets the stable game only (no pre/nightly support yet).
-          $version = "${{ env.STABLE_VS_VERSION }}"
-          $url = "https://cdn.vintagestory.at/gamefiles/stable/vs_server_win-x64_$version.zip"
+          $ref = "${{ github.ref_name }}"
+          $base = "${{ github.base_ref }}"
+          $isTag = "${{ github.ref_type }}" -eq "tag"
+          $isPre = $false
+          if ($isTag) {
+            $isPre = $ref -match '-'
+          } elseif ($ref -eq 'nightly' -or $base -eq 'nightly') {
+            $isPre = $true
+          }
+          if ($isPre) {
+            $version = "${{ env.PRE_VS_VERSION }}"
+            $folder = 'pre'
+          } else {
+            $version = "${{ env.STABLE_VS_VERSION }}"
+            $folder = 'stable'
+          }
+          $url = "https://cdn.vintagestory.at/gamefiles/$folder/vs_server_win-x64_$version.zip"
           "vs_version=$version" >> $env:GITHUB_OUTPUT
           "vs_url=$url" >> $env:GITHUB_OUTPUT
+          "is_pre=$($isPre.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           Write-Host "Using Vintage Story $version ($url)"
 
       - name: Cache Vintage Story server files
@@ -121,6 +137,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = "${{ steps.version.outputs.version }}"
+          $vsVersion = "${{ steps.vs.outputs.vs_version }}"
+          $isPre = "${{ steps.vs.outputs.is_pre }}" -eq "true"
+          $title = "Junk Drawer $version"
+          if ($isPre) { $title = "$title ($vsVersion nightly)" }
           $zip = "JunkDrawer-$version.zip"
-          $releaseArgs = @('release', 'create', "${{ github.ref_name }}", $zip, '--repo', "${{ github.repository }}", '--title', "Junk Drawer $version", '--generate-notes')
+          $releaseArgs = @('release', 'create', "${{ github.ref_name }}", $zip, '--repo', "${{ github.repository }}", '--title', $title, '--generate-notes')
+          if ($isPre) { $releaseArgs += '--prerelease' }
           gh @releaseArgs
