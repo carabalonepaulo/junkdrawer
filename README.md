@@ -95,6 +95,7 @@ The mod output is written to `src/JunkDrawer/bin/Release/Mods/mod`.
 
 ```
 src/JunkDrawer/                 mod project (net10.0, references the 1.22.8 game assemblies)
+  modicon.png                   mod logo (512x512, icon centered on the solid dark background)
   JunkDrawerConfig.cs           nested config (fallback JSON, ConfigKit) and flat config (ConfigLib)
   ConfigBackend.cs              reflection adapter for ConfigKit / ConfigLib + fallback JSON
   JunkDrawerModSystem*.cs       config sync, commands, server/client glue

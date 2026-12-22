@@ -73,7 +73,7 @@ jobs:
           if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
           New-Item -ItemType Directory -Path $stage | Out-Null
           $out = 'src\JunkDrawer\bin\Release\Mods\mod'
-          foreach ($f in @('JunkDrawer.dll', 'JunkDrawer.deps.json', 'modinfo.json')) {
+          foreach ($f in @('JunkDrawer.dll', 'JunkDrawer.deps.json', 'modinfo.json', 'modicon.png')) {
             Copy-Item (Join-Path $out $f) $stage
           }
           Copy-Item (Join-Path $out 'assets') (Join-Path $stage 'assets') -Recurse
