@@ -34,15 +34,13 @@ internal static class JunkDrawerPatches
         ok += TryPatch(api, harmony, AccessTools.Method(inv, "get_Item", new[] { typeof(int) }), prefix: nameof(GetItemPrefix));
         ok += TryPatch(api, harmony, AccessTools.Method(inv, "set_Item", new[] { typeof(int), typeof(ItemSlot) }), prefix: nameof(SetItemPrefix));
         ok += TryPatch(api, harmony, AccessTools.Method(inv, "OnItemSlotModified", new[] { typeof(ItemSlot) }), prefix: nameof(OnItemSlotModifiedPrefix), postfix: nameof(OnItemSlotModifiedPostfix));
-        ok += TryPatch(api, harmony, AccessTools.Method(inv, "ToTreeAttributes", new[] { typeof(ITreeAttribute) }), postfix: nameof(ToTreePostfix));
-        ok += TryPatch(api, harmony, AccessTools.Method(inv, "FromTreeAttributes", new[] { typeof(ITreeAttribute) }), postfix: nameof(FromTreePostfix));
         ok += TryPatch(api, harmony, AccessTools.Method(inv, "get_CountForNetworkPacket"), postfix: nameof(CountForNetworkPacketPostfix));
         ok += TryPatch(api, harmony, AccessTools.Method(inv, "GetSuitability", new[] { typeof(ItemSlot), typeof(ItemSlot), typeof(bool) }), prefix: nameof(GetSuitabilityPrefix));
         ok += TryPatch(api, harmony, AccessTools.Method(slot, nameof(ItemSlot.TryPutInto), new[] { typeof(ItemSlot), moveOp }), prefix: nameof(TryPutIntoSinkTrashPrefix));
         ok += TryPatch(api, harmony, AccessTools.Method(typeof(ItemSlotCreative), nameof(ItemSlotCreative.TryPutInto), new[] { typeof(ItemSlot), moveOp }), prefix: nameof(CreativeTryPutIntoSinkTrashPrefix));
 
         _harmony = harmony;
-        api.Logger.Notification("[JunkDrawer] Harmony patches applied ({0}/10).", ok);
+        api.Logger.Notification("[JunkDrawer] Harmony patches applied ({0}/8).", ok);
     }
 
     public static void Unpatch()
@@ -118,11 +116,18 @@ internal static class JunkDrawerPatches
         return false;
     }
 
-    private static bool OnItemSlotModifiedPrefix(ItemSlot slot)
+    private static bool OnItemSlotModifiedPrefix(InventoryPlayerBackpacks __instance, ItemSlot slot)
     {
+        if (slot is not ItemSlotTrash) return true;
+
         // Trash slots are not part of the bag inventory; skip the bag reload/broadcast the vanilla
-        // method performs for every non-bag-content slot.
-        return slot is not ItemSlotTrash;
+        // method performs for every non-bag-content slot. On the server, persist the change into the
+        // owning player's mod data so the trash survives logout/restart (when enabled in the config).
+        if (__instance.Api?.Side == EnumAppSide.Server)
+        {
+            TrashState.For(__instance).PersistToPlayerData();
+        }
+        return false;
     }
 
     private static void OnItemSlotModifiedPostfix(InventoryPlayerBackpacks __instance, ItemSlot slot)
@@ -134,20 +139,6 @@ internal static class JunkDrawerPatches
         // changed bag slot itself is already marked dirty and carries the new bag contents to the
         // client, and trash slots keep their own state on both sides.
         __instance.dirtySlots.RemoveWhere(i => i >= __instance.bagSlots.Length);
-    }
-
-    private static void ToTreePostfix(InventoryPlayerBackpacks __instance, ITreeAttribute tree)
-    {
-        TrashState.For(__instance).SaveToTree(tree);
-    }
-
-    private static void FromTreePostfix(InventoryPlayerBackpacks __instance, ITreeAttribute tree)
-    {
-        TrashState state = TrashState.For(__instance);
-        if (tree.HasAttribute(TrashState.TreeKey) && tree[TrashState.TreeKey] is ITreeAttribute stored)
-        {
-            state.LoadFromTree(stored);
-        }
     }
 
     private static void CountForNetworkPacketPostfix(InventoryPlayerBackpacks __instance, ref int __result)

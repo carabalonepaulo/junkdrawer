@@ -22,11 +22,20 @@ public partial class JunkDrawerModSystem
     {
         if (player == null) return;
 
-        // Return trash stacks saved in slots beyond the current config count (for example when
-        // the config was shrunk while the player was offline), then send the current config.
+        // Restore trash contents from the player's mod data (if persistence is enabled), return
+        // stacks saved in slots beyond the current config count, then send the current config.
         if (player.InventoryManager?.GetOwnInventory("backpack") is InventoryPlayerBackpacks inv)
         {
             TrashState state = TrashState.For(inv);
+
+            if (ServerConfig.TrashSlots.PersistContents)
+            {
+                state.LoadFromPlayerData(player);
+            }
+            else
+            {
+                state.ClearPersisted();
+            }
 
             List<ItemStack> removed = state.SetCount(ServerConfig.TrashSlots.Count);
             if (removed.Count > 0) ReturnStacksToPlayer(player, removed);
@@ -37,6 +46,8 @@ public partial class JunkDrawerModSystem
                 state.Extras.Clear();
                 ReturnStacksToPlayer(player, extras);
             }
+
+            state.PersistToPlayerData();
         }
 
         SendConfigTo(player);
@@ -60,12 +71,36 @@ public partial class JunkDrawerModSystem
         }
     }
 
+    /// <summary>
+    /// Keep the stored trash data in line with the PersistContents setting for players online right
+    /// now: persist current contents when enabled, remove stored data when disabled.
+    /// </summary>
+    private void SyncPersistenceForOnlinePlayers()
+    {
+        if (ServerApi == null) return;
+        foreach (var player in ServerApi.World.AllOnlinePlayers)
+        {
+            if (player is not IServerPlayer sp) continue;
+            if (sp.InventoryManager?.GetOwnInventory("backpack") is not InventoryPlayerBackpacks inv) continue;
+            TrashState state = TrashState.For(inv);
+            if (ServerConfig.TrashSlots.PersistContents)
+            {
+                state.PersistToPlayerData();
+            }
+            else
+            {
+                state.ClearPersisted();
+            }
+        }
+    }
+
     private void ApplySlotCountToPlayer(IServerPlayer player, int newCount)
     {
         if (player?.InventoryManager?.GetOwnInventory("backpack") is not InventoryPlayerBackpacks inv) return;
         TrashState state = TrashState.For(inv);
         List<ItemStack> removed = state.SetCount(newCount);
         if (removed.Count > 0) ReturnStacksToPlayer(player, removed);
+        state.PersistToPlayerData();
     }
 
     /// <summary>Give stacks back to the player's normal inventory; anything that does not fit is dropped at their feet.</summary>
@@ -156,6 +191,7 @@ public partial class JunkDrawerModSystem
                 catch (Exception e) { Api?.Logger.Warning("[JunkDrawer] Could not save config: {0}", e.Message); }
             }
             ApplyOnlineSlotCounts();
+            SyncPersistenceForOnlinePlayers();
             BumpAndBroadcast();
         }
         finally
@@ -215,6 +251,7 @@ public partial class JunkDrawerModSystem
             Config.Normalize();
             ServerConfig = Config;
             ApplyOnlineSlotCounts();
+            SyncPersistenceForOnlinePlayers();
             BumpAndBroadcast();
             return TextCommandResult.Success("Config reloaded.\n" + DescribeConfig(ServerConfig));
         }
@@ -229,14 +266,14 @@ public partial class JunkDrawerModSystem
             if (a.Contains('.') || a.Contains('/'))
             {
                 var parts = a.Split('.', '/');
-                if (parts.Length != 2) return TextCommandResult.Error("Usage: /junkdrawer config set count <0-10>");
+                if (parts.Length != 2) return TextCommandResult.Error(SetUsage);
                 section = parts[0].ToLowerInvariant();
                 key = parts[1].ToLowerInvariant();
                 value = b;
             }
-            else if (lowerA == "count")
+            else if (lowerA is "count" or "persist" or "persistcontents")
             {
-                key = "count";
+                key = lowerA == "count" ? "count" : "persist";
                 value = b;
             }
             else if (lowerA is "trashslots" or "trashslot")
@@ -246,13 +283,26 @@ public partial class JunkDrawerModSystem
             }
             else
             {
-                return TextCommandResult.Error("Usage: /junkdrawer config set count <0-10>");
+                return TextCommandResult.Error(SetUsage);
             }
 
             if (section.Length > 0 && section is not ("trashslots" or "trashslot"))
-                return TextCommandResult.Error("Unknown setting section. Use trashslots count <0-10>.");
+                return TextCommandResult.Error("Unknown setting section. Use trashslots count <0-10> or trashslots persist <true|false>.");
+
+            if (key == "persist" || key == "persistcontents")
+            {
+                string lower = (value ?? "").ToLowerInvariant();
+                bool flag;
+                if (lower is "true" or "1" or "on" or "yes") flag = true;
+                else if (lower is "false" or "0" or "off" or "no") flag = false;
+                else return TextCommandResult.Error("PersistContents must be true or false.");
+
+                ApplyServerConfigMutation(cfg => cfg.TrashSlots.PersistContents = flag);
+                return TextCommandResult.Success("Config updated.\n" + DescribeConfig(ServerConfig));
+            }
+
             if (key != "count")
-                return TextCommandResult.Error("Unknown setting. Use count (0-10).");
+                return TextCommandResult.Error("Unknown setting. Use count (0-10) or persist (true|false).");
             if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
                 return TextCommandResult.Error("Trash slot count must be a whole number between 0 and 10.");
 
@@ -264,6 +314,8 @@ public partial class JunkDrawerModSystem
         return TextCommandResult.Error("Usage: /junkdrawer config list|get|set|reload");
     }
 
+    private const string SetUsage = "Usage: /junkdrawer config set count <0-10> | /junkdrawer config set persist <true|false>";
+
     private static string DescribeConfig(JunkDrawerConfig cfg) =>
-        $"TrashSlots: count={cfg.TrashSlots.Count}";
+        $"TrashSlots: count={cfg.TrashSlots.Count} persistContents={cfg.TrashSlots.PersistContents}";
 }

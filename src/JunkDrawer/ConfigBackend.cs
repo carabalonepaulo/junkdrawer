@@ -210,10 +210,12 @@ internal sealed class ConfigBackend
             _flat ??= JunkDrawerConfigFlat.FromNested(config);
             _flat.CopyFromNested(config);
             SetSettingValue(cfg, "TrashSlotsCount", config.TrashSlots.Count);
+            SetSettingValue(cfg, "TrashSlotsPersistContents", config.TrashSlots.PersistContents);
             return;
         }
 
         SetSettingValue(cfg, "TrashSlots/Count", config.TrashSlots.Count);
+        SetSettingValue(cfg, "TrashSlots/PersistContents", config.TrashSlots.PersistContents);
     }
 
     /// <summary>Update the config manager's settings from our canonical config and save its file.</summary>

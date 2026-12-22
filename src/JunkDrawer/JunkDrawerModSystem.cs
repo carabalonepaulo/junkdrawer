@@ -119,6 +119,7 @@ public partial class JunkDrawerModSystem : ModSystem
                 finally { _applyingConfig = false; }
             }
             ApplyOnlineSlotCounts();
+            SyncPersistenceForOnlinePlayers();
             BumpAndBroadcast();
             return;
         }
@@ -130,10 +131,11 @@ public partial class JunkDrawerModSystem : ModSystem
             // single source of truth) so it takes effect like a command. Skip joins/syncs.
             if (!_clientConfigSynced || _clientChannel == null) return;
             int count = Math.Clamp(Config.TrashSlots.Count, JunkDrawerLimits.MinTrashSlots, JunkDrawerLimits.MaxTrashSlots);
-            if (count == ClientConfig.TrashSlots.Count) return;
+            bool persist = Config.TrashSlots.PersistContents;
+            if (count == ClientConfig.TrashSlots.Count && persist == ClientConfig.TrashSlots.PersistContents) return;
             try
             {
-                _clientChannel.SendPacket(new ConfigChangeRequestPacket { TrashSlotCount = count });
+                _clientChannel.SendPacket(new ConfigChangeRequestPacket { TrashSlotCount = count, PersistContents = persist });
             }
             catch (Exception e)
             {
@@ -148,9 +150,14 @@ public partial class JunkDrawerModSystem : ModSystem
         if (!player.HasPrivilege(Privilege.controlserver)) return;
 
         int count = Math.Clamp(packet.TrashSlotCount, JunkDrawerLimits.MinTrashSlots, JunkDrawerLimits.MaxTrashSlots);
-        if (count == ServerConfig.TrashSlots.Count) return;
+        bool persist = packet.PersistContents;
+        if (count == ServerConfig.TrashSlots.Count && persist == ServerConfig.TrashSlots.PersistContents) return;
 
-        ApplyServerConfigMutation(cfg => cfg.TrashSlots.Count = count);
+        ApplyServerConfigMutation(cfg =>
+        {
+            cfg.TrashSlots.Count = count;
+            cfg.TrashSlots.PersistContents = persist;
+        });
     }
 
     private void OnExternalConfigSaved()
@@ -161,7 +168,8 @@ public partial class JunkDrawerModSystem : ModSystem
     internal ConfigSnapshotPacket BuildSnapshot() => new()
     {
         Revision = _configRevision,
-        TrashSlotCount = ServerConfig.TrashSlots.Count
+        TrashSlotCount = ServerConfig.TrashSlots.Count,
+        PersistContents = ServerConfig.TrashSlots.PersistContents
     };
 
     private void BumpAndBroadcast()
@@ -189,11 +197,12 @@ public partial class JunkDrawerModSystem : ModSystem
         _clientConfigRevision = packet.Revision;
 
         int count = Math.Clamp(packet.TrashSlotCount, JunkDrawerLimits.MinTrashSlots, JunkDrawerLimits.MaxTrashSlots);
+        bool persist = packet.PersistContents;
         bool countChanged = ClientConfig.TrashSlots.Count != count;
 
         ClientConfig = new JunkDrawerConfig
         {
-            TrashSlots = new TrashSlotsConfig { Count = count }
+            TrashSlots = new TrashSlotsConfig { Count = count, PersistContents = persist }
         };
         _clientConfigSynced = true;
 

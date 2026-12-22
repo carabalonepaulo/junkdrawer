@@ -1,5 +1,7 @@
 {
   "junkdrawer:setting-TrashSlots-Count": "Trash slots",
+  "junkdrawer:setting-TrashSlots-PersistContents": "Persist trash contents",
   "junkdrawer:setting-TrashSlotsCount": "Trash slots",
+  "junkdrawer:setting-TrashSlotsPersistContents": "Persist trash contents",
   "junkdrawer:section-TrashSlots": "Trash Slots"
 }

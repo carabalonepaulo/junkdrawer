@@ -8,6 +8,7 @@ public static class JunkDrawerLimits
     public const int MinTrashSlots = 0;
     public const int MaxTrashSlots = 10;
     public const int DefaultTrashSlots = 1;
+    public const bool DefaultPersistContents = true;
 }
 
 public sealed class TrashSlotsConfig
@@ -16,6 +17,10 @@ public sealed class TrashSlotsConfig
     [Range(JunkDrawerLimits.MinTrashSlots, JunkDrawerLimits.MaxTrashSlots)]
     [DefaultValue(JunkDrawerLimits.DefaultTrashSlots)]
     public int Count { get; set; } = JunkDrawerLimits.DefaultTrashSlots;
+
+    [Description("Keep the items in the trash slots across logout and world restarts. When false, trash slot contents are discarded when the player leaves the world.")]
+    [DefaultValue(JunkDrawerLimits.DefaultPersistContents)]
+    public bool PersistContents { get; set; } = JunkDrawerLimits.DefaultPersistContents;
 }
 
 /// <summary>
@@ -27,15 +32,22 @@ public sealed class JunkDrawerConfig
 
     public JunkDrawerConfig Clone() => new()
     {
-        TrashSlots = new TrashSlotsConfig { Count = TrashSlots.Count }
+        TrashSlots = new TrashSlotsConfig
+        {
+            Count = TrashSlots.Count,
+            PersistContents = TrashSlots.PersistContents
+        }
     };
 
     public void CopyFrom(JunkDrawerConfig other)
     {
         TrashSlots.Count = other.TrashSlots.Count;
+        TrashSlots.PersistContents = other.TrashSlots.PersistContents;
     }
 
-    public bool Equals(JunkDrawerConfig other) => TrashSlots.Count == other.TrashSlots.Count;
+    public bool Equals(JunkDrawerConfig other) =>
+        TrashSlots.Count == other.TrashSlots.Count &&
+        TrashSlots.PersistContents == other.TrashSlots.PersistContents;
 
     /// <summary>Clamp invalid values loaded from disk or changed by hand. Returns true if anything changed.</summary>
     public bool Normalize()
@@ -69,18 +81,28 @@ public sealed class JunkDrawerConfigFlat
     [DefaultValue(JunkDrawerLimits.DefaultTrashSlots)]
     public int TrashSlotsCount { get; set; } = JunkDrawerLimits.DefaultTrashSlots;
 
+    [Description("Keep the items in the trash slots across logout and world restarts. When false, trash slot contents are discarded when the player leaves the world.")]
+    [DefaultValue(JunkDrawerLimits.DefaultPersistContents)]
+    public bool TrashSlotsPersistContents { get; set; } = JunkDrawerLimits.DefaultPersistContents;
+
     public static JunkDrawerConfigFlat FromNested(JunkDrawerConfig config) => new()
     {
-        TrashSlotsCount = config.TrashSlots.Count
+        TrashSlotsCount = config.TrashSlots.Count,
+        TrashSlotsPersistContents = config.TrashSlots.PersistContents
     };
 
     public void CopyFromNested(JunkDrawerConfig config)
     {
         TrashSlotsCount = config.TrashSlots.Count;
+        TrashSlotsPersistContents = config.TrashSlots.PersistContents;
     }
 
     public JunkDrawerConfig ToNested() => new()
     {
-        TrashSlots = new TrashSlotsConfig { Count = TrashSlotsCount }
+        TrashSlots = new TrashSlotsConfig
+        {
+            Count = TrashSlotsCount,
+            PersistContents = TrashSlotsPersistContents
+        }
     };
 }

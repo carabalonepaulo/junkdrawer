@@ -32,8 +32,9 @@ and server.
   slot is empty and no other inventory slot can take it (hotbar, bag slots and character slots are
   full or cannot hold that item). Automatic placement never replaces an occupied trash slot; if the
   trash is occupied and everything else is full, the item stays on the ground.
-- Trash slots are saved with the player and persist across logout/restart. Their contents are not
-  dropped on death.
+- Trash slots are saved with the player and persist across logout/restart while `TrashSlots.PersistContents`
+  is `true` (default). When it is `false`, trash contents are discarded when the player leaves the world
+  and any stored trash data for that player is cleared. Their contents are not dropped on death.
 - When the configured number of trash slots is reduced, items from removed slots are moved to the
   player's normal inventory; anything that does not fit is dropped at the player's feet.
 - Trash slots belong to the survival inventory screen; the creative mode inventory screen is
@@ -48,7 +49,8 @@ The server owns the configuration. Edit `ModConfig/junkdrawer.json`, use the in-
 ```json
 {
   "TrashSlots": {
-    "Count": 1
+    "Count": 1,
+    "PersistContents": true
   }
 }
 ```
@@ -56,6 +58,7 @@ The server owns the configuration. Edit `ModConfig/junkdrawer.json`, use the in-
 | Setting | Description | Default | Range |
 | --- | --- | --- | --- |
 | `TrashSlots.Count` | Number of red trash slots at the end of the inventory. `0` disables the trash slots. | `1` | `0`-`10` |
+| `TrashSlots.PersistContents` | Keep the items in the trash slots across logout and world restarts. When `false`, trash contents are discarded when the player leaves the world. | `true` | `true`/`false` |
 
 ConfigKit and ConfigLib are supported as optional config managers (ConfigLib takes precedence when
 both are installed). Without them the mod uses its own `ModConfig/junkdrawer.json`.
@@ -69,10 +72,12 @@ updates without reconnecting), and players who join later receive the current va
 /junkdrawer config list
 /junkdrawer config get
 /junkdrawer config set count <0-10>
+/junkdrawer config set persist <true|false>
 /junkdrawer config reload
 ```
 
-Examples: `/junkdrawer config set count 3`, `/junkdrawer config set trashslots count 2`.
+Examples: `/junkdrawer config set count 3`, `/junkdrawer config set persist false`,
+`/junkdrawer config set trashslots count 2`.
 
 ## Building
 

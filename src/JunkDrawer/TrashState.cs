@@ -11,8 +11,8 @@ namespace JunkDrawer;
 /// </summary>
 internal sealed class TrashState
 {
-    /// <summary>Key under which the trash slots are stored in the player inventory tree.</summary>
-    public const string TreeKey = "junkdrawerTrash";
+    /// <summary>Key under which the trash slots are stored in the player's mod data (player data blob).</summary>
+    public const string ModDataKey = "junkdrawer:trash";
 
     private static readonly ConditionalWeakTable<InventoryPlayerBackpacks, TrashState> States = new();
 
@@ -60,7 +60,7 @@ internal sealed class TrashState
 
         if (_slots.Count > newCount)
         {
-            // Collect in ascending slot order so lower slots are refilled first by the caller.
+            // Collect in ascending slot order so lower slots are handled first.
             for (int i = newCount; i < _slots.Count; i++)
             {
                 ItemSlotTrash slot = _slots[i];
@@ -83,36 +83,89 @@ internal sealed class TrashState
 
     public int IndexOf(ItemSlotTrash slot) => _slots.IndexOf(slot);
 
-    public void LoadFromTree(ITreeAttribute tree)
+    /// <summary>
+    /// Persist the current trash slots into the owning player's mod data (part of the player data blob).
+    /// Does nothing when the player is offline or persistence is disabled (and clears stale data then).
+    /// </summary>
+    public void PersistToPlayerData()
     {
-        ITreeAttribute? slotsTree = tree.GetTreeAttribute("slots");
-        int stored = tree.GetInt("qslots");
-        if (slotsTree == null || stored <= 0) return;
+        IPlayer? player = Inventory.Player;
+        IWorldPlayerData? data = player?.WorldData;
+        if (data == null) return;
 
-        for (int i = 0; i < stored; i++)
+        if (!JunkDrawerModSystem.ServerConfig.TrashSlots.PersistContents)
         {
-            ItemStack? stack = slotsTree.GetItemstack(i.ToString());
-            if (stack == null) continue;
-            if (Inventory.Api?.World != null)
-            {
-                stack.ResolveBlockOrItem(Inventory.Api.World);
-            }
+            data.RemoveModdata(ModDataKey);
+            return;
+        }
 
-            if (i < _slots.Count)
+        try
+        {
+            var tree = new TreeAttribute();
+            Inventory.SlotsToTreeAttributes(_slots.Cast<ItemSlot>().ToArray(), tree);
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream))
             {
-                _slots[i].Itemstack = stack;
+                tree.ToBytes(writer);
+                writer.Flush();
             }
-            else
-            {
-                _extras.Add(stack);
-            }
+            data.SetModdata(ModDataKey, stream.ToArray());
+        }
+        catch (Exception e)
+        {
+            Inventory.Api?.Logger.Warning("[JunkDrawer] Could not persist trash slots: {0}", e.Message);
         }
     }
 
-    public void SaveToTree(ITreeAttribute tree)
+    /// <summary>Remove any stored trash data from the player's mod data.</summary>
+    public void ClearPersisted()
     {
-        var slotsTree = new TreeAttribute();
-        Inventory.SlotsToTreeAttributes(_slots.Cast<ItemSlot>().ToArray(), slotsTree);
-        tree[TreeKey] = slotsTree;
+        Inventory.Player?.WorldData?.RemoveModdata(ModDataKey);
+    }
+
+    /// <summary>
+    /// Load trash stacks from the player's mod data. Stacks that do not fit into the currently
+    /// configured slots are kept in <see cref="Extras"/> so the caller can return them.
+    /// </summary>
+    public void LoadFromPlayerData(IPlayer player)
+    {
+        byte[]? bytes = player?.WorldData?.GetModdata(ModDataKey);
+        if (bytes == null || bytes.Length == 0) return;
+
+        try
+        {
+            var tree = new TreeAttribute();
+            using (var reader = new BinaryReader(new MemoryStream(bytes)))
+            {
+                tree.FromBytes(reader);
+            }
+
+            ITreeAttribute? slotsTree = tree.GetTreeAttribute("slots");
+            int stored = tree.GetInt("qslots");
+            if (slotsTree == null || stored <= 0) return;
+
+            for (int i = 0; i < stored; i++)
+            {
+                ItemStack? stack = slotsTree.GetItemstack(i.ToString());
+                if (stack == null) continue;
+                if (Inventory.Api?.World != null)
+                {
+                    stack.ResolveBlockOrItem(Inventory.Api.World);
+                }
+
+                if (i < _slots.Count)
+                {
+                    _slots[i].Itemstack = stack;
+                }
+                else
+                {
+                    _extras.Add(stack);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Inventory.Api?.Logger.Warning("[JunkDrawer] Could not read saved trash slots for {0}: {1}", player?.PlayerName, e.Message);
+        }
     }
 }
