@@ -4,7 +4,7 @@
   "name": "Junk Drawer",
   "authors": ["kelaia"],
   "description": "Configurable red trash slots at the end of your inventory.",
-  "version": "0.1.0",
+  "version": "0.1.0-pre.4",
   "dependencies": {
     "game": "1.22.8"
   },

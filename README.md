@@ -7,12 +7,12 @@ last-resort destination when picking up items with a full inventory.
 
 ## Requirements
 
-- Vintage Story **1.22.8**
+- Vintage Story **1.23.0-pre.4** (nightly build)
 - Install on both client and server (works in singleplayer and multiplayer).
 
 ## Installation
 
-Place the `JunkDrawer-<version>.zip` (or the built mod folder) in your `Mods` folder on the client
+Place the `JunkDrawer-0.1.0-pre.4.zip` (or the built mod folder) in your `Mods` folder on the client
 and server.
 
 ## How it works

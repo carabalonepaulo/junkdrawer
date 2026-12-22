@@ -103,13 +103,7 @@ internal sealed class TrashState
         {
             var tree = new TreeAttribute();
             Inventory.SlotsToTreeAttributes(_slots.Cast<ItemSlot>().ToArray(), tree);
-            using var stream = new MemoryStream();
-            using (var writer = new BinaryWriter(stream))
-            {
-                tree.ToBytes(writer);
-                writer.Flush();
-            }
-            data.SetModdata(ModDataKey, stream.ToArray());
+            data.SetModdata(ModDataKey, tree.ToBytes());
         }
         catch (Exception e)
         {
@@ -134,12 +128,7 @@ internal sealed class TrashState
 
         try
         {
-            var tree = new TreeAttribute();
-            using (var reader = new BinaryReader(new MemoryStream(bytes)))
-            {
-                tree.FromBytes(reader);
-            }
-
+            TreeAttribute tree = TreeAttribute.CreateFromBytes(bytes.AsSpan());
             ITreeAttribute? slotsTree = tree.GetTreeAttribute("slots");
             int stored = tree.GetInt("qslots");
             if (slotsTree == null || stored <= 0) return;
