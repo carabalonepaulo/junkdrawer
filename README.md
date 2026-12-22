@@ -104,3 +104,7 @@ src/JunkDrawer/                 mod project (net10.0, references the 1.22.8 game
   JunkDrawerPatches.cs          Harmony patches that splice the slots into the player inventory
 tests/JunkDrawer.Tests/         config unit tests
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -88,6 +88,7 @@ jobs:
           }
           Copy-Item (Join-Path $out 'assets') (Join-Path $stage 'assets') -Recurse
           Copy-Item README.md $stage
+          Copy-Item LICENSE $stage
           $zipPath = Join-Path $env:GITHUB_WORKSPACE "JunkDrawer-$version.zip"
           if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
