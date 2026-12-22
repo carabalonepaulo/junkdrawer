@@ -60,13 +60,24 @@ public partial class JunkDrawerModSystem
         ImageSurface? icon = _trashIconSurface;
         if (icon == null || width <= 0 || height <= 0) return;
 
+        // The slot grid builds the icon rectangle from a truncated padding (2 * (int)padding), which
+        // nudges the icon towards the top-left at fractional GUI scales (for example 1.25). Center
+        // the icon on the slot surface instead so the trash can sits exactly in the middle.
+        double drawX = x;
+        double drawY = y;
+        if (cr.GetTarget() is ImageSurface target && target.Width > 0 && target.Height > 0)
+        {
+            drawX = (target.Width - width) / 2.0;
+            drawY = (target.Height - height) / 2.0;
+        }
+
         using var pattern = new SurfacePattern(icon);
         pattern.Filter = Filter.Best;
 
         cr.Save();
         try
         {
-            cr.Translate(x, y);
+            cr.Translate(drawX, drawY);
             cr.Scale(width / icon.Width, height / icon.Height);
             // Draw the icon as a silhouette in the color the slot grid asks for. For slot
             // background icons that is a dark, translucent tint (black at 20% alpha), which
