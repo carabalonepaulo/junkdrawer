@@ -3,7 +3,7 @@
   "modid": "junkdrawer",
   "name": "Junk Drawer",
   "authors": ["kelaia"],
-  "description": "Adds configurable red trash slots at the end of the inventory. Items stay in a trash slot until replaced by another item.",
+  "description": "Configurable red trash slots at the end of your inventory.",
   "version": "0.1.0",
   "dependencies": {
     "game": "1.22.8"
