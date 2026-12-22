@@ -34,10 +34,8 @@ and server.
   trash is occupied and everything else is full, the item stays on the ground.
 - Trash slots are saved with the player and persist across logout/restart. Their contents are not
   dropped on death.
-- When the configured number of trash slots is reduced, items from removed slots move into the
-  remaining trash slots first (merging into existing stacks or filling empty trash slots). Anything
-  that does not fit there goes to the player's normal inventory, and anything that still does not fit
-  is dropped at the player's feet.
+- When the configured number of trash slots is reduced, items from removed slots are moved to the
+  player's normal inventory; anything that does not fit is dropped at the player's feet.
 - Trash slots belong to the survival inventory screen; the creative mode inventory screen is
   unchanged.
 

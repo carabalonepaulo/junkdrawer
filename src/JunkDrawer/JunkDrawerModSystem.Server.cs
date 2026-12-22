@@ -22,25 +22,20 @@ public partial class JunkDrawerModSystem
     {
         if (player == null) return;
 
-        // Trash stacks saved in slots beyond the current config count (for example when the config
-        // was shrunk while the player was offline) go into the remaining trash slots first, then
-        // the normal inventory, then the ground. Afterwards send the current config.
+        // Return trash stacks saved in slots beyond the current config count (for example when
+        // the config was shrunk while the player was offline), then send the current config.
         if (player.InventoryManager?.GetOwnInventory("backpack") is InventoryPlayerBackpacks inv)
         {
             TrashState state = TrashState.For(inv);
 
-            var pending = new List<ItemStack>();
-            pending.AddRange(state.SetCount(ServerConfig.TrashSlots.Count));
+            List<ItemStack> removed = state.SetCount(ServerConfig.TrashSlots.Count);
+            if (removed.Count > 0) ReturnStacksToPlayer(player, removed);
+
             if (state.Extras.Count > 0)
             {
-                pending.AddRange(state.Extras);
+                var extras = state.Extras.ToList();
                 state.Extras.Clear();
-            }
-
-            if (pending.Count > 0)
-            {
-                List<ItemStack> leftover = PutInTrashSlots(state, pending);
-                if (leftover.Count > 0) ReturnStacksToPlayer(player, leftover);
+                ReturnStacksToPlayer(player, extras);
             }
         }
 
@@ -70,59 +65,7 @@ public partial class JunkDrawerModSystem
         if (player?.InventoryManager?.GetOwnInventory("backpack") is not InventoryPlayerBackpacks inv) return;
         TrashState state = TrashState.For(inv);
         List<ItemStack> removed = state.SetCount(newCount);
-        if (removed.Count == 0) return;
-
-        // Items from removed slots go into the remaining trash slots first (merging into existing
-        // stacks or filling empty ones); whatever does not fit goes back to the normal inventory.
-        List<ItemStack> leftover = PutInTrashSlots(state, removed);
-        if (leftover.Count > 0) ReturnStacksToPlayer(player, leftover);
-    }
-
-    /// <summary>
-    /// Try to put stacks into the currently configured trash slots without destroying anything:
-    /// merge into existing same-item stacks first, then use empty trash slots. Returns the stacks
-    /// that did not fit.
-    /// </summary>
-    private static List<ItemStack> PutInTrashSlots(TrashState state, IEnumerable<ItemStack> stacks)
-    {
-        var leftover = new List<ItemStack>();
-        foreach (ItemStack stack in stacks)
-        {
-            if (stack == null || stack.StackSize <= 0) continue;
-
-            var dummy = new DummySlot(stack);
-            IWorldAccessor? world = state.Inventory.Api?.World ?? ServerApi?.World;
-
-            // 1. Merge into existing trash stacks. Only call into the slot when the stack can
-            // actually merge, so the replacement path (which destroys the old content) is never hit.
-            for (int i = 0; i < state.Count && !dummy.Empty && world != null; i++)
-            {
-                ItemSlotTrash slot = state[i];
-                if (slot.Empty) continue;
-                if (slot.Itemstack.Collectible.GetMergableQuantity(slot.Itemstack, dummy.Itemstack, EnumMergePriority.AutoMerge) <= 0) continue;
-
-                var op = new ItemStackMoveOperation(world, EnumMouseButton.Left, 0, EnumMergePriority.AutoMerge, dummy.StackSize)
-                {
-                    ActingPlayer = state.Inventory.Player
-                };
-                dummy.TryPutInto(slot, ref op);
-            }
-
-            // 2. Fill empty trash slots.
-            for (int i = 0; i < state.Count && !dummy.Empty; i++)
-            {
-                ItemSlotTrash slot = state[i];
-                if (!slot.Empty) continue;
-                slot.Itemstack = dummy.TakeOutWhole();
-                slot.OnItemSlotModified(slot.Itemstack);
-            }
-
-            if (!dummy.Empty)
-            {
-                leftover.Add(dummy.Itemstack);
-            }
-        }
-        return leftover;
+        if (removed.Count > 0) ReturnStacksToPlayer(player, removed);
     }
 
     /// <summary>Give stacks back to the player's normal inventory; anything that does not fit is dropped at their feet.</summary>
