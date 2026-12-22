@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JunkDrawer/JunkDrawer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JunkDrawer.Tests/JunkDrawer.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,15 @@
+{
+  "type": "code",
+  "modid": "junkdrawer",
+  "name": "Junk Drawer",
+  "authors": ["kelaia"],
+  "description": "Adds configurable red trash slots at the end of the player inventory. Items placed in a trash slot are kept until another item is placed on top of them; the slots also work as emergency extra storage and as a last-resort pickup destination when everything else is full.",
+  "version": "0.1.0",
+  "dependencies": {
+    "game": "1.22.8"
+  },
+  "side": "Universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
+  "networkVersion": "1.0.0"
+}

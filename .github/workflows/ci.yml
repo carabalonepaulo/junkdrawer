@@ -1,0 +1,114 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  VS_VERSION: 1.22.8
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache Vintage Story server files
+        id: cache-vs
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/vs
+          key: vs-server-${{ env.VS_VERSION }}
+
+      - name: Download Vintage Story server files
+        if: steps.cache-vs.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $url = "https://cdn.vintagestory.at/gamefiles/stable/vs_server_win-x64_${{ env.VS_VERSION }}.zip"
+          $zip = Join-Path $env:RUNNER_TEMP 'vs.zip'
+          $dest = Join-Path $env:RUNNER_TEMP 'vs'
+          New-Item -ItemType Directory -Path $dest -Force | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          Remove-Item $zip -Force
+
+      - name: Set VINTAGE_STORY
+        shell: pwsh
+        run: |
+          "VINTAGE_STORY=$env:RUNNER_TEMP\vs" >> $env:GITHUB_ENV
+
+      - name: Read mod version
+        id: version
+        shell: pwsh
+        run: |
+          $info = Get-Content src/JunkDrawer/modinfo.json -Raw | ConvertFrom-Json
+          "version=$($info.version)" >> $env:GITHUB_OUTPUT
+
+      - name: Build
+        run: dotnet build src/JunkDrawer/JunkDrawer.csproj -c Release
+
+      - name: Test
+        run: dotnet test tests/JunkDrawer.Tests/JunkDrawer.Tests.csproj -c Release
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $stage = Join-Path $env:RUNNER_TEMP 'stage'
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $out = 'src\JunkDrawer\bin\Release\Mods\mod'
+          foreach ($f in @('JunkDrawer.dll', 'JunkDrawer.deps.json', 'modinfo.json')) {
+            Copy-Item (Join-Path $out $f) $stage
+          }
+          Copy-Item (Join-Path $out 'assets') (Join-Path $stage 'assets') -Recurse
+          Copy-Item README.md $stage
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "JunkDrawer-$version.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $false)
+          $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+          $zip.Entries | ForEach-Object { Write-Host $_.FullName $_.Length }
+          $zip.Dispose()
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: JunkDrawer-${{ steps.version.outputs.version }}
+          path: JunkDrawer-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+
+      - name: Check tag matches mod version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $version = "${{ steps.version.outputs.version }}"
+          if ($tag -ne $version) {
+            throw "Tag v$tag does not match modinfo version $version"
+          }
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $zip = "JunkDrawer-$version.zip"
+          gh release create "${{ github.ref_name }}" $zip --repo "${{ github.repository }}" --title "Junk Drawer $version" --generate-notes
