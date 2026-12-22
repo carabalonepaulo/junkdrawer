@@ -10,8 +10,9 @@ namespace JunkDrawer;
 /// - Placing a stack into an occupied trash slot merges into the existing stack when the items are
 ///   the same and can merge; otherwise the previous content is destroyed and the incoming stack is stored.
 /// - Taking items out works like a normal slot (left = all, right = half, wheel = one, shift-click = move away).
-/// - Automatic placement (ground pickup overflow, shift-click overflow) only ever targets an empty trash
-///   slot; see <see cref="CanTakeFrom"/> and the inventory suitability patch.
+/// - Automatic placement (ground pickup overflow, shift-click overflow) never targets an occupied trash
+///   slot: the inventory's GetSuitability patch gives it suitability 0, so it is only picked when empty
+///   and no other slot can take the item.
 /// </summary>
 public sealed class ItemSlotTrash : ItemSlotSurvival
 {
@@ -29,14 +30,10 @@ public sealed class ItemSlotTrash : ItemSlotSurvival
         HexBackgroundColor = BackgroundColor;
     }
 
-    /// <summary>
-    /// Auto-transfer path (pickup overflow, shift-click overflow, GetBestSuitedSlot): only an empty
-    /// trash slot may be selected, and the inventory's GetSuitability patch makes it the last candidate.
-    /// </summary>
-    public override bool CanTakeFrom(ItemSlot sourceSlot, EnumMergePriority priority = EnumMergePriority.AutoMerge)
-    {
-        return Empty && base.CanTakeFrom(sourceSlot, priority);
-    }
+    // Note: CanTakeFrom is intentionally NOT restricted to empty slots. The vanilla merge code
+    // (CollectibleObject.TryMergeStacks) calls sinkSlot.CanTakeFrom before merging, so an occupied
+    // trash slot must accept a stack of the same item there. Automatic placement is kept away from
+    // occupied trash slots by the inventory GetSuitability patch instead (suitability 0).
 
     /// <summary>Whether the given source slot's stack may be placed into this trash slot manually.</summary>
     public bool CanAccept(ItemSlot sourceSlot)

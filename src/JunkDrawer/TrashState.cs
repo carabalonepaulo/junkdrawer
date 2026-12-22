@@ -58,16 +58,19 @@ internal sealed class TrashState
         newCount = Math.Clamp(newCount, JunkDrawerLimits.MinTrashSlots, JunkDrawerLimits.MaxTrashSlots);
         var removed = new List<ItemStack>();
 
-        while (_slots.Count > newCount)
+        if (_slots.Count > newCount)
         {
-            int last = _slots.Count - 1;
-            ItemSlotTrash slot = _slots[last];
-            _slots.RemoveAt(last);
-            if (slot.Itemstack != null)
+            // Collect in ascending slot order so lower slots are refilled first by the caller.
+            for (int i = newCount; i < _slots.Count; i++)
             {
-                removed.Add(slot.Itemstack);
-                slot.Itemstack = null;
+                ItemSlotTrash slot = _slots[i];
+                if (slot.Itemstack != null)
+                {
+                    removed.Add(slot.Itemstack);
+                    slot.Itemstack = null;
+                }
             }
+            _slots.RemoveRange(newCount, _slots.Count - newCount);
         }
 
         while (_slots.Count < newCount)
