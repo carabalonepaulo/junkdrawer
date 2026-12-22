@@ -6,7 +6,7 @@
   "description": "Configurable red trash slots at the end of your inventory.",
   "version": "0.1.0-pre.4",
   "dependencies": {
-    "game": "1.22.8"
+    "game": "1.23.0-pre.4"
   },
   "side": "Universal",
   "requiredOnClient": true,
